@@ -643,6 +643,48 @@ bool ui_button(Rectangle r, const UiButton *button) {
   return clicked;
 }
 
+/* ---- Screens ----------------------------------------------------------- */
+
+void ui_screen_title(const char *title, float y) {
+  ui_text_shadowed(
+      title,
+      (ui_screen_width() - ui_text_width(title, TEXT_TITLE, FONT_DISPLAY)) /
+          2.0f,
+      y, TEXT_TITLE, FONT_DISPLAY, UI_WHITE);
+}
+
+bool ui_back_button(bool escape) {
+  UiButton b = {.label = "Back",
+                .icon = ICON_ARROW_LEFT,
+                .color = UI_GREY,
+                .text_size = 18.0f};
+  bool hit = ui_button((Rectangle){24.0f, 20.0f, 132.0f, 52.0f}, &b);
+
+  return hit || (escape && IsKeyPressed(KEY_ESCAPE));
+}
+
+void ui_key_hints(const char *const *keys, const char *const *actions,
+                  int count) {
+  const float h = 26.0f;
+  float total = 0.0f;
+
+  for (int i = 0; i < count; i++) {
+    total += ui_keycap_width(keys[i], h) + 8.0f +
+             ui_text_width(actions[i], TEXT_BODY, FONT_BODY) + 24.0f;
+  }
+
+  total -= 24.0f;
+  float x = roundf((ui_screen_width() - total) / 2.0f);
+  float y = ui_screen_height() - 44.0f;
+
+  for (int i = 0; i < count; i++) {
+    x += ui_keycap(keys[i], x, y, h) + 8.0f;
+    ui_text(actions[i], x, y + 3.0f, TEXT_BODY, FONT_BODY,
+            ColorAlpha(UI_WHITE, 0.85f));
+    x += ui_text_width(actions[i], TEXT_BODY, FONT_BODY) + 24.0f;
+  }
+}
+
 /* ---- Sound --------------------------------------------------------------- */
 
 void ui_play(UiSound sound) {

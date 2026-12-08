@@ -173,6 +173,20 @@ bool ui_button(Rectangle r, const UiButton *button);
    keyboard focus to follow it. */
 bool ui_hover_entered(Rectangle r);
 
+/* ---- Screens ----------------------------------------------------------- */
+
+/* A screen's title, centered at the top. */
+void ui_screen_title(const char *title, float y);
+
+/* A "Back" button in the top-left corner. Returns true if it was clicked,
+   or with escape set if Escape was pressed. */
+bool ui_back_button(bool escape);
+
+/* A row of key caps along the bottom of the screen, each followed by what
+   its key does. */
+void ui_key_hints(const char *const *keys, const char *const *actions,
+                  int count);
+
 /* ---- Sound --------------------------------------------------------------- */
 
 void ui_play(UiSound sound);
