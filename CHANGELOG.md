@@ -15,6 +15,14 @@ the [releases page](https://github.com/HilthonTT/sokobani.c/releases).
   picked up along the way, and the most picked up in one solution is saved.
   The solver, hints, deadlock warnings and par all understand every
   mechanic.
+- A third built-in pack, Steelworks: 10 levels built around steel crates.
+  A steel crate fills no goal, never slides on ice, cannot be pulled, and
+  holds plates and fills water like any box, so it serves as an obstacle, a
+  stopper on ice, a weight and a bridge. Level files write it as `S`.
+- Levels now look different from chapter to chapter: each pack moves
+  through a warehouse (concrete and red brick), a garden (grass and brown
+  brick) and a quarry (sand and grey stone) ten levels at a time, using
+  tiles from the sprite sheet that were not drawn before.
 - Level files can use the new tiles (`R B G`, `r b g`, `=`, `~`, `^`, `|`,
   `o`), a `Pulls: N` line and a `Floor:` grid for the floor under boxes and
   the player. `levels/examples.xsb` documents them.

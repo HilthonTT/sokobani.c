@@ -7,8 +7,8 @@ A box-pushing puzzle game written in C11.
 
 ![sokobani gameplay](docs/screenshot.png)
 
-- 30 classic levels that ramp up from a single crate to seven, and 15 Gadgets levels built around new mechanics, every one checked against the solver in the test suite.
-- Mechanics beyond plain box pushing: ice that boxes slide across, water that a box sinks into and fills, pressure plates that open doors, colored boxes that only count on goals of their own color, a limited number of pulls, and coins to pick up along the way.
+- 30 classic levels that ramp up from a single crate to seven, 15 Gadgets levels built around new mechanics and 10 Steelworks levels built around steel crates, every one checked against the solver in the test suite. Each pack moves through a warehouse, a garden and a quarry look ten levels at a time.
+- Mechanics beyond plain box pushing: ice that boxes slide across, water that a box sinks into and fills, pressure plates that open doors, colored boxes that only count on goals of their own color, a limited number of pulls, steel crates too heavy to slide or pull, and coins to pick up along the way.
 - A main menu, a level select that shows which levels you have solved and how many stars each earned, and a pause menu.
 - Saved progress: your best moves and pushes for every level you solve, kept between runs.
 - Custom levels: load XSB packs from a `levels` folder, the clipboard, a dropped file or the command line.
@@ -80,6 +80,8 @@ The **Gadgets** levels, the second tab of the level select, add new rules one at
 | Colored boxes | Red, blue and grey boxes only count on a goal of their own color; plain crates on plain goals. A small crate of the right color marks each colored goal. |
 | Pulls | A level can grant a few pulls. Hold Shift (LT on a gamepad) and step away from a box to drag it along; on a touch screen, turn on the **Pull** button instead. The **PULLS** card shows how many are left. |
 | Coins | Optional. The **COINS** card counts them, and the most you have picked up in one solution of a level is saved. |
+
+The **Steelworks** levels, the third tab, add steel crates: dark crates with a cross that fill no goal. They are tools and obstacles. A steel crate never slides on ice, so parked there it stops the boxes that do; it cannot be pulled; it holds a plate down and sinks into water like any box, which spares a crate the trip.
 
 | A Gadgets level                         | The solver clearing it               |
 | --------------------------------------- | ------------------------------------ |
@@ -157,12 +159,13 @@ Open **Custom levels** from the main menu to see the level files the game found.
 - `levels/` in the current directory. The repository ships `levels/examples.xsb`, which also documents the format.
 - your user levels folder: `~/.local/share/sokobani/levels` on Linux (or `$XDG_DATA_HOME/sokobani/levels`), `~/Library/Application Support/sokobani/levels` on macOS, and `%APPDATA%\sokobani\levels` on Windows. **Open folder** creates and opens it.
 
-Pick a file to load it as a pack; its levels get their own tab in the level select. **Open folder** opens the folder in your file manager in the background; if no file manager can be started, the folder's path is copied to the clipboard instead. A file can hold any number of levels in XSB notation, each up to 64 by 64 cells, and a `Title:` line before or after a board names the level. Besides the usual `#`, ` `, `.`, `$`, `*`, `@` and `+`, boards can use the Gadgets tiles:
+Pick a file to load it as a pack; its levels get their own tab in the level select. **Open folder** opens the folder in your file manager in the background; if no file manager can be started, the folder's path is copied to the clipboard instead. A file can hold any number of levels in XSB notation, each up to 64 by 64 cells, and a `Title:` line before or after a board names the level. Besides the usual `#`, ` `, `.`, `$`, `*`, `@` and `+`, boards can use the Gadgets and Steelworks tiles:
 
 | Character | Meaning |
 | --------- | ------- |
 | `R` `B` `G` | red, blue and grey box |
 | `r` `b` `g` | goal for a red, blue or grey box |
+| `S` | steel crate, which needs no goal |
 | `=` | ice |
 | `~` | water |
 | `^` | pressure plate |
