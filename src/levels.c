@@ -427,28 +427,136 @@ static const char *const LEVELS[] = {
     "#^  B#  ~ #\n"
     "#    # $ b#\n"
     "###########\n",
+
+    /* Steelworks 1: Dead Weight, 5 pushes */
+    "#######\n"
+    "#@S   #\n"
+    "#### ##\n"
+    "#. $  #\n"
+    "#######\n",
+
+    /* Steelworks 2: Anchor, 4 pushes */
+    "########\n"
+    "###.####\n"
+    "### ####\n"
+    "#@$====#\n"
+    "#   S  #\n"
+    "#      #\n"
+    "########\n",
+
+    /* Steelworks 3: Paperweight, 10 pushes */
+    "##########\n"
+    "#  S   ^ #\n"
+    "#@ #######\n"
+    "# $  |  .#\n"
+    "##########\n",
+
+    /* Steelworks 4: Ballast, 8 pushes */
+    "#########\n"
+    "#    ~  #\n"
+    "#    ~  #\n"
+    "#@S $~ .#\n"
+    "#    ~  #\n"
+    "#    ~  #\n"
+    "#########\n",
+
+    /* Steelworks 5: Bumpers, 9 pushes */
+    "############\n"
+    "####.###.###\n"
+    "#  $=======#\n"
+    "#@ $ S     #\n"
+    "#          #\n"
+    "############\n",
+
+    /* Steelworks 6: Dead Lift, 9 pushes */
+    "Pulls: 1\n"
+    "#########\n"
+    "#   #   #\n"
+    "#   S   #\n"
+    "# ## ## #\n"
+    "#$@     .#\n"
+    "##########\n",
+
+    /* Steelworks 7: Iron Curtain, 12 pushes */
+    "##########\n"
+    "#   S   .#\n"
+    "#@$ S  . #\n"
+    "#   S$   #\n"
+    "#        #\n"
+    "##########\n",
+
+    /* Steelworks 8: Sinker, 16 pushes */
+    "###########\n"
+    "#     ~   #\n"
+    "#@ $  ~ . #\n"
+    "#  $S ~ . #\n"
+    "#     ~   #\n"
+    "###########\n",
+
+    /* Steelworks 9: Foundry, 13 pushes */
+    "#############\n"
+    "#@    #.   .#\n"
+    "# ^ $ |=====#\n"
+    "# S$  #  S  #\n"
+    "#     #     #\n"
+    "#############\n",
+
+    /* Steelworks 10: Sorting Yard, 24 pushes */
+    "###########\n"
+    "#@  #  r  #\n"
+    "# R S ~~  #\n"
+    "#  BS ~~ b#\n"
+    "#   #     #\n"
+    "###########\n",
 };
 
 enum {
   BUILTIN_COUNT = sizeof(LEVELS) / sizeof(LEVELS[0]),
   CLASSIC_COUNT = 30,
-  GADGETS_COUNT = BUILTIN_COUNT - CLASSIC_COUNT,
+  GADGETS_COUNT = 15,
+  STEEL_COUNT = BUILTIN_COUNT - CLASSIC_COUNT - GADGETS_COUNT,
+  /* Levels after the classic ones, which alone have titles and tips. */
+  NAMED_COUNT = GADGETS_COUNT + STEEL_COUNT,
 };
 
-/* Names for the Gadgets levels, which the classic ones do without. */
-static const char *const GADGET_TITLES[] = {
-    "Thin Ice",     "Skid Row",    "Glacier",   "Ice Cross",     "Wet Feet",
-    "Moat",         "Toll Bridge", "Pressure",  "Two Keys",      "Gatekeeper",
-    "Red and Blue", "Color Swap",  "Pull Back", "Corner Office", "Workshop",
+/* Names for the Gadgets and Steelworks levels, which the classic ones do
+   without. */
+static const char *const TITLES[] = {
+    /* Gadgets */
+    "Thin Ice",
+    "Skid Row",
+    "Glacier",
+    "Ice Cross",
+    "Wet Feet",
+    "Moat",
+    "Toll Bridge",
+    "Pressure",
+    "Two Keys",
+    "Gatekeeper",
+    "Red and Blue",
+    "Color Swap",
+    "Pull Back",
+    "Corner Office",
+    "Workshop",
+    /* Steelworks */
+    "Dead Weight",
+    "Anchor",
+    "Paperweight",
+    "Ballast",
+    "Bumpers",
+    "Dead Lift",
+    "Iron Curtain",
+    "Sinker",
+    "Foundry",
+    "Sorting Yard",
 };
 
-_Static_assert(sizeof(GADGET_TITLES) / sizeof(GADGET_TITLES[0]) ==
-                   GADGETS_COUNT,
-               "every Gadgets level needs a title");
+_Static_assert(sizeof(TITLES) / sizeof(TITLES[0]) == NAMED_COUNT,
+               "every Gadgets and Steelworks level needs a title");
 
-/* What a Gadgets level that brings in a new mechanic teaches, shown when it
+/* What a level that brings in a new mechanic teaches, shown when it
    starts. */
-static const char *const GADGET_TIPS[] = {
+static const char *const TIPS[] = {
     "Ice: a pushed box slides until something stops it",
     NULL,
     NULL,
@@ -464,10 +572,21 @@ static const char *const GADGET_TIPS[] = {
     "Pulls: hold Shift (or LT, or turn on Pull) and step away from a box",
     NULL,
     NULL,
+    /* Steelworks */
+    "Steel crates fill no goal: push them out of the way",
+    "Steel is too heavy to slide on ice: park it to stop a box",
+    "A steel crate holds a plate down as well as any box",
+    "Steel sinks into water too, and spares a box the trip",
+    NULL,
+    "Steel is too heavy to pull, so think before you push it",
+    NULL,
+    NULL,
+    NULL,
+    NULL,
 };
 
-_Static_assert(sizeof(GADGET_TIPS) / sizeof(GADGET_TIPS[0]) == GADGETS_COUNT,
-               "every Gadgets level needs a tip entry");
+_Static_assert(sizeof(TIPS) / sizeof(TIPS[0]) == NAMED_COUNT,
+               "every Gadgets and Steelworks level needs a tip entry");
 
 /* The fewest pushes that solve each built-in level, found by an exhaustive
    search. test_solver checks them against the solver. */
@@ -518,6 +637,17 @@ static const int PARS[] = {
     4,
     8,
     20,
+    /* Steelworks */
+    5,
+    4,
+    10,
+    8,
+    9,
+    9,
+    12,
+    16,
+    13,
+    24,
 };
 
 _Static_assert(sizeof(PARS) / sizeof(PARS[0]) == BUILTIN_COUNT,
@@ -540,7 +670,9 @@ typedef struct {
 static Imported imported[LEVELS_MAX];
 static int imported_count = 0;
 static Pack packs[LEVELS_PACK_MAX] = {
-    {"Classic", 0, CLASSIC_COUNT}, {"Gadgets", CLASSIC_COUNT, GADGETS_COUNT}};
+    {"Classic", 0, CLASSIC_COUNT},
+    {"Gadgets", CLASSIC_COUNT, GADGETS_COUNT},
+    {"Steelworks", CLASSIC_COUNT + GADGETS_COUNT, STEEL_COUNT}};
 static int pack_count = LEVELS_BUILTIN_PACKS;
 
 int levels_count(void) {
@@ -569,7 +701,7 @@ int levels_par(int index) {
 
 const char *levels_title(int index) {
   if (index >= CLASSIC_COUNT && index < BUILTIN_COUNT) {
-    return GADGET_TITLES[index - CLASSIC_COUNT];
+    return TITLES[index - CLASSIC_COUNT];
   }
 
   if (index < BUILTIN_COUNT || index >= levels_count()) {
@@ -581,13 +713,15 @@ const char *levels_title(int index) {
 
 const char *levels_tip(int index) {
   return index >= CLASSIC_COUNT && index < BUILTIN_COUNT
-             ? GADGET_TIPS[index - CLASSIC_COUNT]
+             ? TIPS[index - CLASSIC_COUNT]
              : NULL;
 }
 
 int levels_pack(int index) {
   if (index < BUILTIN_COUNT) {
-    return index >= CLASSIC_COUNT ? 1 : 0;
+    return index < CLASSIC_COUNT                   ? 0
+           : index < CLASSIC_COUNT + GADGETS_COUNT ? 1
+                                                   : 2;
   }
 
   if (index >= levels_count()) {

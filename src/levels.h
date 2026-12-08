@@ -5,13 +5,14 @@ enum {
   LEVELS_MAX = 1024,
   LEVELS_PACK_MAX = 32,
   LEVELS_NAME_MAX = 48,
-  /* Classic and Gadgets. */
-  LEVELS_BUILTIN_PACKS = 2,
+  /* Classic, Gadgets and Steelworks. */
+  LEVELS_BUILTIN_PACKS = 3,
 };
 
-/* Levels are grouped into packs of consecutive levels. Packs 0 and 1 hold
-   the built-in levels, the classic ones and those using ice, water, plates,
-   colors and pulls; every import adds to a pack named after its source. */
+/* Levels are grouped into packs of consecutive levels. Packs 0 to 2 hold
+   the built-in levels: the classic ones, those using ice, water, plates,
+   colors and pulls, and those adding steel crates. Every import adds to a
+   pack named after its source. */
 
 int levels_count(void);
 
