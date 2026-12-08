@@ -4,6 +4,7 @@
 #include "menus.h"
 #include "progress.h"
 #include "solver.h"
+#include "sprites.h"
 #include "ui.h"
 #include "web.h"
 
@@ -45,47 +46,9 @@ static const Color COLOR_HINT = {96, 180, 255, 255};
 static const Color COLOR_STUCK = {232, 72, 72, 255};
 static const Color TINT_STUCK = {255, 150, 150, 255};
 
-/* Regions of assets/sprites/sokobani_spritesheet.png (Kenney Sokoban pack). */
-static const Rectangle SPRITE_FLOOR = {192, 528, 64, 64};
-static const Rectangle SPRITE_GOAL_MARK = {0, 576, 20, 20};
-static const Rectangle SPRITE_DOOR = {384, 448, 64, 64};
-static const Rectangle SPRITE_COIN = {128, 568, 28, 28};
-
-/* A box of each color, and the same box on a goal of its color. Steel,
-   last, never sits on a goal of its own. */
-static const Rectangle SPRITE_BOX[GAME_COLORS] = {{384, 192, 64, 64},
-                                                  {128, 0, 64, 64},
-                                                  {384, 64, 64, 64},
-                                                  {128, 128, 64, 64},
-                                                  {0, 128, 64, 64}};
-static const Rectangle SPRITE_BOX_DONE[GAME_COLORS] = {{384, 0, 64, 64},
-                                                       {0, 320, 64, 64},
-                                                       {0, 256, 64, 64},
-                                                       {256, 448, 64, 64},
-                                                       {0, 128, 64, 64}};
-
-/* The ground, goal floor and walls a level is drawn with. Each pack moves
-   through them ten levels at a time, so a chapter of a pack has its own
-   look. Ice is always drawn on the warehouse floor, which tints well. */
-typedef struct {
-  Rectangle floor;
-  Rectangle goal_floor;
-  Rectangle wall;
-} Theme;
-
-static const Theme THEMES[] = {
-    /* Warehouse: concrete and red brick. */
-    {{192, 528, 64, 64}, {320, 320, 64, 64}, {384, 320, 64, 64}},
-    /* Garden: grass and brown brick. */
-    {{448, 128, 64, 64}, {64, 320, 64, 64}, {448, 64, 64, 64}},
-    /* Quarry: sand and grey stone. */
-    {{64, 128, 64, 64}, {320, 192, 64, 64}, {320, 384, 64, 64}},
-};
-
-enum {
-  THEME_COUNT = sizeof(THEMES) / sizeof(THEMES[0]),
-  LEVELS_PER_THEME = 10,
-};
+/* Each pack moves through the sprite themes ten levels at a time, so a
+   chapter of a pack has its own look. */
+enum { LEVELS_PER_THEME = 10 };
 
 static const Color COLOR_ICE = {196, 232, 255, 255};
 static const Color COLOR_WATER = {52, 128, 214, 255};
@@ -93,25 +56,17 @@ static const Color COLOR_WATER_DEEP = {30, 86, 170, 255};
 static const Color COLOR_PLATE = {246, 190, 60, 255};
 static const Color COLOR_PLATE_EDGE = {176, 122, 30, 255};
 
-/* Idle frame followed by two walking frames, indexed by Direction. */
-static const Rectangle SPRITE_PLAYER[4][3] = {
-    {{554, 158, 42, 50}, {546, 350, 42, 50}, {546, 300, 42, 50}},
-    {{558, 0, 42, 50}, {554, 208, 42, 50}, {557, 108, 42, 50}},
-    {{543, 440, 45, 50}, {543, 490, 45, 50}, {538, 548, 45, 50}},
-    {{512, 108, 45, 50}, {493, 548, 45, 50}, {448, 548, 45, 50}},
-};
-
 typedef struct {
   float tile;
   float x;
   float y;
-  const Theme *theme;
+  const SpriteTheme *theme;
 } Board;
 
-static const Theme *level_theme(int level) {
+static const SpriteTheme *level_theme(int level) {
   int pack = levels_pack(level);
   int chapter = (level - levels_pack_first(pack)) / LEVELS_PER_THEME;
-  return &THEMES[(pack + chapter) % THEME_COUNT];
+  return &SPRITE_THEMES[(pack + chapter) % SPRITE_THEME_COUNT];
 }
 
 static float ease_out(float t) {
@@ -139,18 +94,6 @@ static Vector2 cell_center(const Board *board, Vector2 cell) {
 
 static Rectangle offset_rect(Rectangle r, float dx, float dy) {
   return (Rectangle){r.x + dx, r.y + dy, r.width, r.height};
-}
-
-static bool ctrl_down(void) {
-  return IsKeyDown(KEY_LEFT_CONTROL) || IsKeyDown(KEY_RIGHT_CONTROL);
-}
-
-static bool shift_down(void) {
-  return IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT);
-}
-
-static bool key_hit(int key) {
-  return IsKeyPressed(key) || IsKeyPressedRepeat(key);
 }
 
 static float frand(float lo, float hi) {
@@ -377,20 +320,6 @@ static bool cell_at(const App *app, const Board *board, Vector2 point, int *x,
   return true;
 }
 
-static void draw_sprite_tinted(Rectangle src, Rectangle dest, Color tint) {
-  /* Inset the source by half a texel so bilinear filtering does not pick up
-     neighbouring sprites in the sheet. */
-  src.x += 0.5f;
-  src.y += 0.5f;
-  src.width -= 1.0f;
-  src.height -= 1.0f;
-  DrawTexturePro(ui_sprites(), src, dest, (Vector2){0.0f, 0.0f}, 0.0f, tint);
-}
-
-static void draw_sprite(Rectangle src, Rectangle dest) {
-  draw_sprite_tinted(src, dest, WHITE);
-}
-
 static bool is_box_cell(Cell cell) {
   return cell == CELL_BOX || cell == CELL_BOX_ON_GOAL;
 }
@@ -398,27 +327,28 @@ static bool is_box_cell(Cell cell) {
 /* A goal: a diamond for plain boxes, a faint small box of the right color
    (whose pattern tells it apart without color) for colored ones. */
 static void draw_goal(const Board *board, int x, int y, int color, float time) {
-  draw_sprite(board->theme->goal_floor, cell_rect(board, cell_vec(x, y), 0.0f));
+  ui_sprite(board->theme->goal_floor, cell_rect(board, cell_vec(x, y), 0.0f),
+            WHITE);
   float pulse = 0.5f + 0.5f * sinf(time * 3.0f + (float)(x + y));
   Vector2 c = cell_center(board, cell_vec(x, y));
 
   if (color == COLOR_PLAIN) {
     float size = board->tile * (0.3f + 0.04f * pulse);
-    draw_sprite(SPRITE_GOAL_MARK,
-                (Rectangle){c.x - size / 2.0f, c.y - size / 2.0f, size, size});
+    ui_sprite(SPRITE_GOAL_MARK,
+              (Rectangle){c.x - size / 2.0f, c.y - size / 2.0f, size, size},
+              WHITE);
     return;
   }
 
   float size = board->tile * (0.46f + 0.04f * pulse);
-  draw_sprite_tinted(
-      SPRITE_BOX[color],
-      (Rectangle){c.x - size / 2.0f, c.y - size / 2.0f, size, size},
-      ColorAlpha(WHITE, 0.6f));
+  ui_sprite(SPRITE_BOX[color],
+            (Rectangle){c.x - size / 2.0f, c.y - size / 2.0f, size, size},
+            ColorAlpha(WHITE, 0.6f));
 }
 
 static void draw_ice(const Board *board, int x, int y) {
   Rectangle r = cell_rect(board, cell_vec(x, y), 0.0f);
-  draw_sprite_tinted(SPRITE_FLOOR, r, COLOR_ICE);
+  ui_sprite(SPRITE_FLOOR, r, COLOR_ICE);
   float t = board->tile;
   float thick = fmaxf(1.0f, t * 0.03f);
   Color shine = ColorAlpha(WHITE, 0.7f);
@@ -450,7 +380,7 @@ static void draw_water(const Board *board, int x, int y, float time) {
 }
 
 static void draw_plate(const Board *board, int x, int y, bool pressed) {
-  draw_sprite(board->theme->floor, cell_rect(board, cell_vec(x, y), 0.0f));
+  ui_sprite(board->theme->floor, cell_rect(board, cell_vec(x, y), 0.0f), WHITE);
   float t = board->tile;
   Rectangle r = cell_rect(board, cell_vec(x, y), t * 0.2f);
   float radius = t * 0.08f;
@@ -462,7 +392,7 @@ static void draw_plate(const Board *board, int x, int y, bool pressed) {
 
 /* An open door: a frame on the floor where the door slid away. */
 static void draw_open_door(const Board *board, int x, int y) {
-  draw_sprite(board->theme->floor, cell_rect(board, cell_vec(x, y), 0.0f));
+  ui_sprite(board->theme->floor, cell_rect(board, cell_vec(x, y), 0.0f), WHITE);
   float t = board->tile;
   ui_stroke_rounded(cell_rect(board, cell_vec(x, y), t * 0.08f), t * 0.08f,
                     fmaxf(1.5f, t * 0.05f), ColorAlpha(UI_INK, 0.35f));
@@ -471,7 +401,7 @@ static void draw_open_door(const Board *board, int x, int y) {
 static void draw_closed_door(const Board *board, int x, int y) {
   float t = board->tile;
   Rectangle r = cell_rect(board, cell_vec(x, y), t * 0.04f);
-  draw_sprite(SPRITE_DOOR, r);
+  ui_sprite(SPRITE_DOOR, r, WHITE);
   /* Bars, so a door does not look like the walls around it. */
   for (int i = 1; i <= 3; i++) {
     float bx = r.x + r.width * (float)i / 4.0f;
@@ -485,8 +415,9 @@ static void draw_coin(const Board *board, int x, int y, float time) {
   float bob = sinf(time * 3.0f + (float)(x * 2 + y)) * board->tile * 0.04f;
   float size = board->tile * 0.44f;
   Vector2 c = cell_center(board, cell_vec(x, y));
-  draw_sprite(SPRITE_COIN, (Rectangle){c.x - size / 2.0f,
-                                       c.y - size / 2.0f + bob, size, size});
+  ui_sprite(SPRITE_COIN,
+            (Rectangle){c.x - size / 2.0f, c.y - size / 2.0f + bob, size, size},
+            WHITE);
 }
 
 /* Soft shadow cast down and to the right by a raised tile. */
@@ -510,7 +441,7 @@ static void draw_player(const App *app, const Board *board, Vector2 cell,
   Vector2 c = cell_center(board, cell);
   DrawEllipse((int)c.x, (int)(c.y + h * 0.42f), w * 0.36f, h * 0.1f, UI_SHADOW);
   c.y -= bob * board->tile * 0.05f;
-  draw_sprite(src, (Rectangle){c.x - w / 2.0f, c.y - h / 2.0f, w, h});
+  ui_sprite(src, (Rectangle){c.x - w / 2.0f, c.y - h / 2.0f, w, h}, WHITE);
 }
 
 static void draw_targets(const App *app, const Board *board, float time) {
@@ -628,8 +559,6 @@ static void draw_triangle(Vector2 a, Vector2 b, Vector2 c, Color color) {
 
 /* An arrow from the hinted box towards the cell it should be pushed to. */
 static void draw_hint(const App *app, const Board *board, float time) {
-  static const float DIR_X[4] = {0.0f, 0.0f, -1.0f, 1.0f};
-  static const float DIR_Y[4] = {-1.0f, 1.0f, 0.0f, 0.0f};
   float pulse = 0.5f + 0.5f * sinf(time * 5.0f);
   float tile = board->tile;
   Rectangle r =
@@ -637,8 +566,8 @@ static void draw_hint(const App *app, const Board *board, float time) {
   ui_stroke_rounded(r, tile * 0.16f, fmaxf(2.5f, tile * 0.06f),
                     ColorAlpha(COLOR_HINT, 0.65f + 0.35f * pulse));
 
-  float dx = DIR_X[app->hint_dir];
-  float dy = DIR_Y[app->hint_dir];
+  float dx = (float)game_dir_dx(app->hint_dir);
+  float dy = (float)game_dir_dy(app->hint_dir);
   Vector2 c = cell_center(board, cell_vec(app->hint_x, app->hint_y));
   float nudge = tile * 0.08f * pulse;
   Vector2 from = {c.x + dx * (tile * 0.3f + nudge),
@@ -690,11 +619,11 @@ static void draw_floors(const App *app, const Board *board, float time) {
         if (game->doors_open) {
           draw_open_door(board, x, y);
         } else {
-          draw_sprite(board->theme->floor, r);
+          ui_sprite(board->theme->floor, r, WHITE);
         }
         break;
       case FLOOR_PLAIN:
-        draw_sprite(board->theme->floor, r);
+        ui_sprite(board->theme->floor, r, WHITE);
         break;
       default:
         break;
@@ -721,8 +650,8 @@ static void draw_box(const App *app, const Board *board, Vector2 pos, int color,
                      bool done, bool stuck, float sink, float time) {
   Rectangle r = cell_rect(board, pos, board->tile * 0.5f * sink * 0.6f);
   Color tint = stuck ? TINT_STUCK : WHITE;
-  draw_sprite_tinted(done ? SPRITE_BOX_DONE[color] : SPRITE_BOX[color], r,
-                     ColorAlpha(tint, 1.0f - sink * 0.8f));
+  ui_sprite(done ? SPRITE_BOX_DONE[color] : SPRITE_BOX[color], r,
+            ColorAlpha(tint, 1.0f - sink * 0.8f));
 
   if (app->settings.markers && sink == 0.0f) {
     draw_box_marker(board, pos, done, stuck);
@@ -768,7 +697,8 @@ static void draw_board(const App *app, const Board *board, float time,
     for (int x = 0; x < game->width; x++) {
       Cell cell = game_cell(game, x, y);
       if (cell == CELL_WALL) {
-        draw_sprite(board->theme->wall, cell_rect(board, cell_vec(x, y), 0.0f));
+        ui_sprite(board->theme->wall, cell_rect(board, cell_vec(x, y), 0.0f),
+                  WHITE);
       } else if (closed_door(game, x, y)) {
         draw_closed_door(board, x, y);
       }
@@ -807,11 +737,9 @@ static void draw_board(const App *app, const Board *board, float time,
   float bob = 0.0f;
 
   if (app->anim.active && app->anim.bump) {
-    static const float DIR_X[4] = {0.0f, 0.0f, -1.0f, 1.0f};
-    static const float DIR_Y[4] = {-1.0f, 1.0f, 0.0f, 0.0f};
     float nudge = 0.14f * sinf(k * PI);
-    player.x += DIR_X[app->anim.bump_dir] * nudge;
-    player.y += DIR_Y[app->anim.bump_dir] * nudge;
+    player.x += (float)game_dir_dx(app->anim.bump_dir) * nudge;
+    player.y += (float)game_dir_dy(app->anim.bump_dir) * nudge;
   } else if (app->anim.active) {
     player = lerp2(app->anim.player_from, player, k);
     bob = sinf(k * PI);
@@ -1013,11 +941,6 @@ static void spawn_splash(App *app, int x, int y, float delay) {
   }
 }
 
-static Direction opposite(Direction dir) {
-  static const Direction OPPOSITE[4] = {DIR_DOWN, DIR_UP, DIR_RIGHT, DIR_LEFT};
-  return OPPOSITE[dir & DIR_MASK];
-}
-
 static bool try_move(App *app, Direction move, float duration) {
   Game *game = &app->game;
   Vector2 from = cell_vec(game->player_x, game->player_y);
@@ -1025,10 +948,8 @@ static bool try_move(App *app, Direction move, float duration) {
   app->facing = dir;
 
   /* The box a push would move, whose color is needed if it sinks. */
-  static const int DX[4] = {0, 0, -1, 1};
-  static const int DY[4] = {-1, 1, 0, 0};
-  int pushed_color =
-      game_box(game, game->player_x + DX[dir], game->player_y + DY[dir]);
+  int pushed_color = game_box(game, game->player_x + game_dir_dx(dir),
+                              game->player_y + game_dir_dy(dir));
   MoveResult result = game_move(game, move);
   if (result == MOVE_BLOCKED) {
     return false;
@@ -1043,7 +964,7 @@ static bool try_move(App *app, Direction move, float duration) {
 
   if (result == MOVE_PULL) {
     /* Backing away, the player keeps facing the box. */
-    app->facing = opposite(dir);
+    app->facing = game_dir_opposite(dir);
   }
 
   if (event->coin) {
@@ -1463,8 +1384,8 @@ static bool undo_pressed(const App *app) {
     return true;
   }
 
-  if (ctrl_down()) {
-    return !shift_down() && key_hit(KEY_Z);
+  if (input_ctrl_down()) {
+    return !input_shift_down() && input_key_hit(KEY_Z);
   }
 
   return input_action(&app->settings, ACTION_UNDO);
@@ -1476,8 +1397,9 @@ static bool redo_pressed(const App *app) {
     return true;
   }
 
-  if (ctrl_down()) {
-    return (shift_down() && key_hit(KEY_Z)) || key_hit(KEY_R) || key_hit(KEY_Y);
+  if (input_ctrl_down()) {
+    return (input_shift_down() && input_key_hit(KEY_Z)) ||
+           input_key_hit(KEY_R) || input_key_hit(KEY_Y);
   }
 
   return input_action(&app->settings, ACTION_REDO);
@@ -1488,7 +1410,7 @@ static bool redo_pressed(const App *app) {
 static bool update_commands(App *app) {
   const Settings *keys = &app->settings;
   int level = app->level;
-  bool ctrl = ctrl_down();
+  bool ctrl = input_ctrl_down();
 
   if (input_action(keys, ACTION_INSTANT)) {
     app->settings.instant = !app->settings.instant;
@@ -1863,14 +1785,12 @@ static void draw_toolbar(App *app) {
 /* An arrow on a D-pad key, pointing in dir, sunk with the key while it is
    held down. */
 static void draw_pad_arrow(Rectangle r, Direction dir, bool down) {
-  static const float DIR_X[4] = {0.0f, 0.0f, -1.0f, 1.0f};
-  static const float DIR_Y[4] = {-1.0f, 1.0f, 0.0f, 0.0f};
   const float depth = 4.0f;
   float sink = down ? depth : 0.0f;
   Vector2 c = {r.x + r.width / 2.0f, r.y + sink + (r.height - depth) / 2.0f};
   float len = r.width * 0.2f;
-  float dx = DIR_X[dir];
-  float dy = DIR_Y[dir];
+  float dx = (float)game_dir_dx(dir);
+  float dy = (float)game_dir_dy(dir);
   Vector2 tip = {c.x + dx * len, c.y + dy * len};
   Vector2 a = {c.x - dx * len * 0.6f - dy * len,
                c.y - dy * len * 0.6f + dx * len};

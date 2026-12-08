@@ -279,17 +279,13 @@ static void import_from_browser(App *app) {
   free(text);
 }
 
-static bool key_hit(int key) {
-  return IsKeyPressed(key) || IsKeyPressedRepeat(key);
-}
-
 bool app_nav(App *app, int count) {
   int focus = app->focus;
-  if (key_hit(KEY_DOWN) || key_hit(KEY_RIGHT) || key_hit(KEY_S) ||
-      key_hit(KEY_D)) {
+  if (input_key_hit(KEY_DOWN) || input_key_hit(KEY_RIGHT) ||
+      input_key_hit(KEY_S) || input_key_hit(KEY_D)) {
     focus = focus < 0 ? 0 : (focus + 1) % count;
-  } else if (key_hit(KEY_UP) || key_hit(KEY_LEFT) || key_hit(KEY_W) ||
-             key_hit(KEY_A)) {
+  } else if (input_key_hit(KEY_UP) || input_key_hit(KEY_LEFT) ||
+             input_key_hit(KEY_W) || input_key_hit(KEY_A)) {
     focus = focus <= 0 ? count - 1 : focus - 1;
   }
 
@@ -298,8 +294,7 @@ bool app_nav(App *app, int count) {
     ui_play(SFX_FOCUS);
   }
 
-  if (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_KP_ENTER) ||
-      IsKeyPressed(KEY_SPACE)) {
+  if (input_confirm_pressed()) {
     if (app->focus < 0) {
       app->focus = 0;
     }
@@ -341,7 +336,6 @@ static void update_global(App *app) {
     app_toggle_fullscreen(app);
   }
 
-  bool ctrl = IsKeyDown(KEY_LEFT_CONTROL) || IsKeyDown(KEY_RIGHT_CONTROL);
   if (input_action(&app->settings, ACTION_SOUND)) {
     app->settings.muted = !app->settings.muted;
     app_settings_changed(app);
@@ -351,7 +345,8 @@ static void update_global(App *app) {
 
   /* Handled here alone, on every screen: an import switches to the play
      screen, which would otherwise see the same key press this frame. */
-  if (ctrl && IsKeyPressed(KEY_V) && app->overlay == OVERLAY_NONE) {
+  if (input_ctrl_down() && IsKeyPressed(KEY_V) &&
+      app->overlay == OVERLAY_NONE) {
     app_paste(app, true);
   }
 

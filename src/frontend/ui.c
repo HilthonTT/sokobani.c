@@ -36,7 +36,8 @@ typedef struct {
   int size;
 } Blob;
 
-#define BLOB(name) {(name), (int)sizeof(name)}
+#define BLOB(name)                                                             \
+  { (name), (int)sizeof(name) }
 
 /* Large sizes are for text on a canvas zoomed up to fill a big window. */
 static const int DISPLAY_PX[DISPLAY_SIZES] = {16, 24, 32, 48, 64, 96, 144, 192};
@@ -398,8 +399,14 @@ const char *ui_ellipsize(const char *text, float size, UiFont font,
 
 /* ---- Drawing ------------------------------------------------------------- */
 
-Texture2D ui_sprites(void) {
-  return sprites;
+void ui_sprite(Rectangle src, Rectangle dest, Color tint) {
+  /* Inset the source by half a texel so bilinear filtering does not pick up
+     neighbouring sprites in the sheet. */
+  src.x += 0.5f;
+  src.y += 0.5f;
+  src.width -= 1.0f;
+  src.height -= 1.0f;
+  DrawTexturePro(sprites, src, dest, (Vector2){0.0f, 0.0f}, 0.0f, tint);
 }
 
 static void draw_menu_icon(Rectangle dest, Color tint) {

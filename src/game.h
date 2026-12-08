@@ -34,6 +34,14 @@ typedef enum {
    direction back out. */
 enum { DIR_PULL = DIR_PULL_UP, DIR_MASK = 3 };
 
+/* The step dir takes across and down the board, pull or not: -1, 0 or 1. */
+int game_dir_dx(Direction dir);
+
+int game_dir_dy(Direction dir);
+
+/* The direction opposite dir, without the pull. */
+Direction game_dir_opposite(Direction dir);
+
 typedef enum { MOVE_BLOCKED, MOVE_STEP, MOVE_PUSH, MOVE_PULL } MoveResult;
 
 typedef enum {

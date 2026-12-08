@@ -49,4 +49,19 @@ bool input_touch_seen(void);
 /* True on the frame a gamepad is first seen. */
 bool input_gamepad_connected(void);
 
+/* ---- Raw keys ------------------------------------------------------------ */
+
+/* True when key goes down, and again as it repeats while held. */
+bool input_key_hit(int key);
+
+/* True while either Ctrl key is held. */
+bool input_ctrl_down(void);
+
+/* True while either Shift key is held. */
+bool input_shift_down(void);
+
+/* True if Enter, keypad Enter or Space was pressed: the key that activates
+   the focused item in a menu. */
+bool input_confirm_pressed(void);
+
 #endif

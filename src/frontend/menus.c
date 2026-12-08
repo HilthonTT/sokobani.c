@@ -3,6 +3,7 @@
 #include "input.h"
 #include "launch.h"
 #include "play.h"
+#include "sprites.h"
 #include "textfile.h"
 #include "ui.h"
 #include "web.h"
@@ -18,26 +19,6 @@ enum {
   GRID_PAGE = GRID_COLS * GRID_ROWS,
   FILES_PAGE = 5,
 };
-
-static const Rectangle SPRITE_FLOOR = {192, 528, 64, 64};
-static const Rectangle SPRITE_GOAL_FLOOR = {320, 320, 64, 64};
-static const Rectangle SPRITE_WALL = {384, 320, 64, 64};
-static const Rectangle SPRITE_BOX = {384, 192, 64, 64};
-static const Rectangle SPRITE_BOX_DONE = {384, 0, 64, 64};
-static const Rectangle SPRITE_PLAYER_RIGHT = {512, 108, 45, 50};
-static const Rectangle SPRITE_PLAYER_WALK = {493, 548, 45, 50};
-
-static bool key_hit(int key) {
-  return IsKeyPressed(key) || IsKeyPressedRepeat(key);
-}
-
-static void draw_sprite(Rectangle src, Rectangle dest) {
-  src.x += 0.5f;
-  src.y += 0.5f;
-  src.width -= 1.0f;
-  src.height -= 1.0f;
-  DrawTexturePro(ui_sprites(), src, dest, (Vector2){0, 0}, 0.0f, WHITE);
-}
 
 static void screen_title(const char *title, float y) {
   ui_text_shadowed(
@@ -87,6 +68,7 @@ static void draw_hints(const char *const *keys, const char *const *actions,
    on a loop. */
 static void draw_scene(float cx, float y, float tile, float time) {
   enum { TILES = 8 };
+  const SpriteTheme *theme = &SPRITE_THEMES[0];
   float x0 = roundf(cx - tile * (float)TILES / 2.0f);
 
   for (int i = 0; i < TILES; i++) {
@@ -94,9 +76,9 @@ static void draw_scene(float cx, float y, float tile, float time) {
     if (i == 0 || i == TILES - 1) {
       ui_fill_rounded((Rectangle){r.x + 3.0f, r.y + 6.0f, tile, tile}, 6.0f,
                       UI_SHADOW);
-      draw_sprite(SPRITE_WALL, r);
+      ui_sprite(theme->wall, r, WHITE);
     } else {
-      draw_sprite(i == TILES - 2 ? SPRITE_GOAL_FLOOR : SPRITE_FLOOR, r);
+      ui_sprite(i == TILES - 2 ? theme->goal_floor : theme->floor, r, WHITE);
     }
   }
 
@@ -116,19 +98,19 @@ static void draw_scene(float cx, float y, float tile, float time) {
   bool done = travel >= 1.0f;
   ui_fill_rounded((Rectangle){box_x + 4.0f, y + 6.0f, tile - 4.0f, tile - 2.0f},
                   6.0f, UI_SHADOW);
-  draw_sprite(done ? SPRITE_BOX_DONE : SPRITE_BOX,
-              (Rectangle){box_x, y, tile, tile});
+  ui_sprite(done ? SPRITE_BOX_DONE[COLOR_PLAIN] : SPRITE_BOX[COLOR_PLAIN],
+            (Rectangle){box_x, y, tile, tile}, WHITE);
 
   Rectangle src =
-      done || fmodf(t, 0.4f) < 0.2f ? SPRITE_PLAYER_RIGHT : SPRITE_PLAYER_WALK;
+      SPRITE_PLAYER[DIR_RIGHT][done || fmodf(t, 0.4f) < 0.2f ? 0 : 1];
   float scale = tile / 64.0f;
   float w = src.width * scale;
   float h = src.height * scale;
   float px = box_x - tile / 2.0f;
   DrawEllipse((int)px, (int)(y + tile / 2.0f + h * 0.42f), w * 0.36f, h * 0.1f,
               UI_SHADOW);
-  draw_sprite(src,
-              (Rectangle){px - w / 2.0f, y + tile / 2.0f - h / 2.0f, w, h});
+  ui_sprite(src, (Rectangle){px - w / 2.0f, y + tile / 2.0f - h / 2.0f, w, h},
+            WHITE);
 }
 
 static void draw_logo(float cx, float y) {
@@ -339,13 +321,13 @@ static void levels_keys(App *app, int size, int pages) {
   }
 
   int moved = focus;
-  if (key_hit(KEY_RIGHT) || key_hit(KEY_D)) {
+  if (input_key_hit(KEY_RIGHT) || input_key_hit(KEY_D)) {
     moved++;
-  } else if (key_hit(KEY_LEFT) || key_hit(KEY_A)) {
+  } else if (input_key_hit(KEY_LEFT) || input_key_hit(KEY_A)) {
     moved--;
-  } else if (key_hit(KEY_DOWN) || key_hit(KEY_S)) {
+  } else if (input_key_hit(KEY_DOWN) || input_key_hit(KEY_S)) {
     moved += GRID_COLS;
-  } else if (key_hit(KEY_UP) || key_hit(KEY_W)) {
+  } else if (input_key_hit(KEY_UP) || input_key_hit(KEY_W)) {
     moved -= GRID_COLS;
   }
 
@@ -378,10 +360,10 @@ static void levels_keys(App *app, int size, int pages) {
     app->focus = moved;
   }
 
-  if (key_hit(KEY_PAGE_DOWN) && app->page + 1 < pages) {
+  if (input_key_hit(KEY_PAGE_DOWN) && app->page + 1 < pages) {
     app->page++;
     app->focus = 0;
-  } else if (key_hit(KEY_PAGE_UP) && app->page > 0) {
+  } else if (input_key_hit(KEY_PAGE_UP) && app->page > 0) {
     app->page--;
     app->focus = 0;
   }
@@ -460,9 +442,7 @@ void levels_screen(App *app, bool interactive) {
   int cols = on_page < GRID_COLS ? (on_page > 0 ? on_page : 1) : GRID_COLS;
   float grid_w = cell * (float)cols + gap * (float)(cols - 1);
   float gx = roundf((sw - grid_w) / 2.0f);
-  bool activate =
-      interactive && (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_KP_ENTER) ||
-                      IsKeyPressed(KEY_SPACE));
+  bool activate = interactive && input_confirm_pressed();
 
   for (int i = 0; i < GRID_PAGE; i++) {
     int index = app->page * GRID_PAGE + i;
@@ -1015,22 +995,21 @@ static void general_tab(App *app, bool interactive, float top) {
   float y = top;
 
   if (interactive) {
-    if (key_hit(KEY_DOWN) || key_hit(KEY_S)) {
+    if (input_key_hit(KEY_DOWN) || input_key_hit(KEY_S)) {
       app->focus = (app->focus + 1) % ROW_COUNT;
       ui_play(SFX_FOCUS);
-    } else if (key_hit(KEY_UP) || key_hit(KEY_W)) {
+    } else if (input_key_hit(KEY_UP) || input_key_hit(KEY_W)) {
       app->focus = (app->focus + ROW_COUNT - 1) % ROW_COUNT;
       ui_play(SFX_FOCUS);
-    } else if (key_hit(KEY_RIGHT) || key_hit(KEY_D)) {
+    } else if (input_key_hit(KEY_RIGHT) || input_key_hit(KEY_D)) {
       change_setting(app, (SettingsRow)app->focus,
                      app->focus == ROW_VOLUME || app->focus == ROW_SPEED ? 1
                                                                          : 0);
-    } else if (key_hit(KEY_LEFT) || key_hit(KEY_A)) {
+    } else if (input_key_hit(KEY_LEFT) || input_key_hit(KEY_A)) {
       change_setting(app, (SettingsRow)app->focus,
                      app->focus == ROW_VOLUME || app->focus == ROW_SPEED ? -1
                                                                          : 0);
-    } else if (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_KP_ENTER) ||
-               IsKeyPressed(KEY_SPACE)) {
+    } else if (input_confirm_pressed()) {
       change_setting(app, (SettingsRow)app->focus, 0);
     }
   }
@@ -1106,21 +1085,21 @@ static void keys_nav(App *app) {
   int moved = focus;
 
   if (focus == FOCUS_RESET) {
-    if (key_hit(KEY_UP) || key_hit(KEY_W)) {
+    if (input_key_hit(KEY_UP) || input_key_hit(KEY_W)) {
       moved = (KEY_ROWS - 1) * SETTINGS_KEYS;
     }
-  } else if (key_hit(KEY_DOWN) || key_hit(KEY_S)) {
+  } else if (input_key_hit(KEY_DOWN) || input_key_hit(KEY_S)) {
     bool last = action == KEY_ROWS - 1 || action == ACTION_COUNT - 1;
     moved = last ? FOCUS_RESET : focus + SETTINGS_KEYS;
-  } else if (key_hit(KEY_UP) || key_hit(KEY_W)) {
+  } else if (input_key_hit(KEY_UP) || input_key_hit(KEY_W)) {
     moved = action % KEY_ROWS == 0 ? focus : focus - SETTINGS_KEYS;
-  } else if (key_hit(KEY_RIGHT) || key_hit(KEY_D)) {
+  } else if (input_key_hit(KEY_RIGHT) || input_key_hit(KEY_D)) {
     if (slot + 1 < SETTINGS_KEYS) {
       moved = focus + 1;
     } else if (action + KEY_ROWS < ACTION_COUNT) {
       moved = (action + KEY_ROWS) * SETTINGS_KEYS;
     }
-  } else if (key_hit(KEY_LEFT) || key_hit(KEY_A)) {
+  } else if (input_key_hit(KEY_LEFT) || input_key_hit(KEY_A)) {
     if (slot > 0) {
       moved = focus - 1;
     } else if (action >= KEY_ROWS) {
@@ -1192,8 +1171,7 @@ static void keys_tab(App *app, bool interactive, float top) {
 
   if (interactive && app->rebind_action < 0) {
     keys_nav(app);
-    bool enter = IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_KP_ENTER) ||
-                 IsKeyPressed(KEY_SPACE);
+    bool enter = input_confirm_pressed();
 
     if (enter && app->focus == FOCUS_RESET) {
       reset_keys(app);

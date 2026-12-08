@@ -126,7 +126,9 @@ const char *ui_ellipsize(const char *text, float size, UiFont font,
 
 /* ---- Drawing ------------------------------------------------------------- */
 
-Texture2D ui_sprites(void);
+/* Draws the region src of the sprite sheet, one of those in sprites.h,
+   stretched over dest and tinted. */
+void ui_sprite(Rectangle src, Rectangle dest, Color tint);
 
 void ui_icon(UiIcon icon, Rectangle dest, Color tint);
 
