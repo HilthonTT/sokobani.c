@@ -47,9 +47,7 @@ static const Color TINT_STUCK = {255, 150, 150, 255};
 
 /* Regions of assets/sprites/sokobani_spritesheet.png (Kenney Sokoban pack). */
 static const Rectangle SPRITE_FLOOR = {192, 528, 64, 64};
-static const Rectangle SPRITE_GOAL_FLOOR = {320, 320, 64, 64};
 static const Rectangle SPRITE_GOAL_MARK = {0, 576, 20, 20};
-static const Rectangle SPRITE_WALL = {384, 320, 64, 64};
 static const Rectangle SPRITE_DOOR = {384, 448, 64, 64};
 static const Rectangle SPRITE_COIN = {128, 568, 28, 28};
 
@@ -65,6 +63,29 @@ static const Rectangle SPRITE_BOX_DONE[GAME_COLORS] = {{384, 0, 64, 64},
                                                        {0, 256, 64, 64},
                                                        {256, 448, 64, 64},
                                                        {0, 128, 64, 64}};
+
+/* The ground, goal floor and walls a level is drawn with. Each pack moves
+   through them ten levels at a time, so a chapter of a pack has its own
+   look. Ice is always drawn on the warehouse floor, which tints well. */
+typedef struct {
+  Rectangle floor;
+  Rectangle goal_floor;
+  Rectangle wall;
+} Theme;
+
+static const Theme THEMES[] = {
+    /* Warehouse: concrete and red brick. */
+    {{192, 528, 64, 64}, {320, 320, 64, 64}, {384, 320, 64, 64}},
+    /* Garden: grass and brown brick. */
+    {{448, 128, 64, 64}, {64, 320, 64, 64}, {448, 64, 64, 64}},
+    /* Quarry: sand and grey stone. */
+    {{64, 128, 64, 64}, {320, 192, 64, 64}, {320, 384, 64, 64}},
+};
+
+enum {
+  THEME_COUNT = sizeof(THEMES) / sizeof(THEMES[0]),
+  LEVELS_PER_THEME = 10,
+};
 
 static const Color COLOR_ICE = {196, 232, 255, 255};
 static const Color COLOR_WATER = {52, 128, 214, 255};
@@ -84,7 +105,14 @@ typedef struct {
   float tile;
   float x;
   float y;
+  const Theme *theme;
 } Board;
+
+static const Theme *level_theme(int level) {
+  int pack = levels_pack(level);
+  int chapter = (level - levels_pack_first(pack)) / LEVELS_PER_THEME;
+  return &THEMES[(pack + chapter) % THEME_COUNT];
+}
 
 static float ease_out(float t) {
   return 1.0f - (1.0f - t) * (1.0f - t);
@@ -324,6 +352,7 @@ static Board layout_board(const App *app) {
   float tile = fmaxf(floorf(fit * app->zoom), (float)MIN_TILE);
 
   Board board;
+  board.theme = level_theme(app->level);
   board.tile = tile;
   board.x =
       floorf(((float)GetScreenWidth() - tile * (float)game->width) / 2.0f +
@@ -369,7 +398,7 @@ static bool is_box_cell(Cell cell) {
 /* A goal: a diamond for plain boxes, a faint small box of the right color
    (whose pattern tells it apart without color) for colored ones. */
 static void draw_goal(const Board *board, int x, int y, int color, float time) {
-  draw_sprite(SPRITE_GOAL_FLOOR, cell_rect(board, cell_vec(x, y), 0.0f));
+  draw_sprite(board->theme->goal_floor, cell_rect(board, cell_vec(x, y), 0.0f));
   float pulse = 0.5f + 0.5f * sinf(time * 3.0f + (float)(x + y));
   Vector2 c = cell_center(board, cell_vec(x, y));
 
@@ -421,7 +450,7 @@ static void draw_water(const Board *board, int x, int y, float time) {
 }
 
 static void draw_plate(const Board *board, int x, int y, bool pressed) {
-  draw_sprite(SPRITE_FLOOR, cell_rect(board, cell_vec(x, y), 0.0f));
+  draw_sprite(board->theme->floor, cell_rect(board, cell_vec(x, y), 0.0f));
   float t = board->tile;
   Rectangle r = cell_rect(board, cell_vec(x, y), t * 0.2f);
   float radius = t * 0.08f;
@@ -433,7 +462,7 @@ static void draw_plate(const Board *board, int x, int y, bool pressed) {
 
 /* An open door: a frame on the floor where the door slid away. */
 static void draw_open_door(const Board *board, int x, int y) {
-  draw_sprite(SPRITE_FLOOR, cell_rect(board, cell_vec(x, y), 0.0f));
+  draw_sprite(board->theme->floor, cell_rect(board, cell_vec(x, y), 0.0f));
   float t = board->tile;
   ui_stroke_rounded(cell_rect(board, cell_vec(x, y), t * 0.08f), t * 0.08f,
                     fmaxf(1.5f, t * 0.05f), ColorAlpha(UI_INK, 0.35f));
@@ -661,11 +690,11 @@ static void draw_floors(const App *app, const Board *board, float time) {
         if (game->doors_open) {
           draw_open_door(board, x, y);
         } else {
-          draw_sprite(SPRITE_FLOOR, r);
+          draw_sprite(board->theme->floor, r);
         }
         break;
       case FLOOR_PLAIN:
-        draw_sprite(SPRITE_FLOOR, r);
+        draw_sprite(board->theme->floor, r);
         break;
       default:
         break;
@@ -739,7 +768,7 @@ static void draw_board(const App *app, const Board *board, float time,
     for (int x = 0; x < game->width; x++) {
       Cell cell = game_cell(game, x, y);
       if (cell == CELL_WALL) {
-        draw_sprite(SPRITE_WALL, cell_rect(board, cell_vec(x, y), 0.0f));
+        draw_sprite(board->theme->wall, cell_rect(board, cell_vec(x, y), 0.0f));
       } else if (closed_door(game, x, y)) {
         draw_closed_door(board, x, y);
       }
