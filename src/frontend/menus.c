@@ -515,16 +515,6 @@ void levels_screen(App *app, bool interactive) {
 
 /* ---- Custom levels ------------------------------------------------------ */
 
-static void user_folder(char *out, size_t size) {
-  char dir[PATH_MAX_LEN - 16];
-  app_data_dir(dir, sizeof(dir));
-#if defined(_WIN32)
-  snprintf(out, size, "%s\\levels", dir);
-#else
-  snprintf(out, size, "%s/levels", dir);
-#endif
-}
-
 static void scan_folder(App *app, const char *folder) {
   if (!DirectoryExists(folder)) {
     return;
@@ -562,7 +552,7 @@ static int compare_files(const void *a, const void *b) {
 void custom_scan(App *app) {
   app->file_count = 0;
   app->file_page = 0;
-  user_folder(app->folder, sizeof(app->folder));
+  app_data_path(app->folder, sizeof(app->folder), "levels");
   scan_folder(app, "levels");
 
   if (strcmp(app->folder, "levels") != 0) {
