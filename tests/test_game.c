@@ -490,6 +490,76 @@ static void test_pulls(void) {
   EXPECT(!game_load(&game, "#####\n#@$.#\n#####\nWhat: 1\n", NULL));
 }
 
+static void test_steel(void) {
+  /* Steel needs no goal, and fills none. */
+  EXPECT(
+      game_load(&game, "#########\n#@ S==  #\n# $   . #\n#########\n", NULL));
+  EXPECT_EQ(game_box(&game, 3, 1), COLOR_STEEL);
+  EXPECT_EQ(game.box_count, 2);
+  EXPECT_EQ(game.goal_count, 1);
+
+  /* It does not slide on ice, one push moving it one cell. */
+  game_move(&game, DIR_RIGHT);
+  EXPECT_EQ(game_move(&game, DIR_RIGHT), MOVE_PUSH);
+  EXPECT_EQ(game.last.slid, 0);
+  EXPECT_EQ(game_box(&game, 4, 1), COLOR_STEEL);
+  EXPECT_EQ(game_move(&game, DIR_RIGHT), MOVE_PUSH);
+  EXPECT_EQ(game_box(&game, 5, 1), COLOR_STEEL);
+  EXPECT(game_undo(&game));
+  EXPECT_EQ(game_box(&game, 4, 1), COLOR_STEEL);
+
+  /* A plain box stops against it on the ice. */
+  EXPECT(game_load(&game, "########\n#@$==S.#\n#      #\n########\n", NULL));
+  EXPECT_EQ(game_move(&game, DIR_RIGHT), MOVE_PUSH);
+  EXPECT_EQ(game_box(&game, 4, 1), COLOR_PLAIN);
+
+  /* It cannot be pulled: the pull is an ordinary step. */
+  EXPECT(game_load(&game,
+                   "########\n# @S   #\n# $   .#\n########\n"
+                   "Pulls: 1\n",
+                   NULL));
+  EXPECT_EQ(game_move(&game, (Direction)(DIR_LEFT | DIR_PULL)), MOVE_STEP);
+  EXPECT_EQ(game_box(&game, 3, 1), COLOR_STEEL);
+  EXPECT_EQ(game.pulls_left, 1);
+
+  /* It sinks into water, and comes back steel on undo. */
+  EXPECT(game_load(&game, "#######\n#@S~$.#\n#     #\n#######\n", NULL));
+  EXPECT_EQ(game_move(&game, DIR_RIGHT), MOVE_PUSH);
+  EXPECT(game.last.sank);
+  EXPECT_EQ(game.box_count, 1);
+  EXPECT(game_undo(&game));
+  EXPECT_EQ(game_box(&game, 2, 1), COLOR_STEEL);
+  EXPECT_EQ(game_floor(&game, 3, 1), FLOOR_WATER);
+
+  /* It holds a plate down. */
+  EXPECT(game_load(&game,
+                   "########\n#@S^   #\n#|######\n#   $ .#\n"
+                   "########\n",
+                   NULL));
+  EXPECT_EQ(game_move(&game, DIR_RIGHT), MOVE_PUSH);
+  EXPECT(game.doors_open);
+
+  /* Exported and loaded back, it is still steel. */
+  char buf[256];
+  EXPECT(game_export(&game, buf, sizeof(buf)));
+  EXPECT(strchr(buf, 'S') != NULL);
+  Game copy;
+  EXPECT(game_load(&copy, buf, NULL));
+  EXPECT_EQ(game_box(&copy, 3, 1), COLOR_STEEL);
+
+  EXPECT(!game_load(&game, "#####\n#@S.#\n#####\n", NULL));
+}
+
+/* Steel against a wall can still be pushed along it out of the way, so a
+   box held up by it is not stuck. */
+static void test_steel_not_frozen(void) {
+  GameMask dead;
+  EXPECT(
+      game_load(&game, "#######\n#  S @#\n## $ ##\n#  .  #\n#######\n", NULL));
+  EXPECT_EQ(game_deadlocks(&game, dead), 0);
+  EXPECT(!dead[2][3]);
+}
+
 static void test_coins(void) {
   EXPECT(game_load(&game, "######\n#@o$.#\n######\n", NULL));
   EXPECT_EQ(game.coin_count, 1);
@@ -585,6 +655,8 @@ int main(void) {
   RUN_TEST(test_ice);
   RUN_TEST(test_plates_and_doors);
   RUN_TEST(test_pulls);
+  RUN_TEST(test_steel);
+  RUN_TEST(test_steel_not_frozen);
   RUN_TEST(test_coins);
   RUN_TEST(test_deadlocks_with_mechanics);
   RUN_TEST(test_export_layers);

@@ -616,7 +616,7 @@ int levels_pack_size(int pack) {
 static bool is_board_line(const char *line, size_t len) {
   bool wall = false;
   for (size_t i = 0; i < len; i++) {
-    if (strchr("#@+$*.-_ RBGrbg=~^|o", line[i]) == NULL) {
+    if (strchr("#@+$*.-_ RBGSrbg=~^|o", line[i]) == NULL) {
       return false;
     }
 

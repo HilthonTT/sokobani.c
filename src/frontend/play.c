@@ -53,13 +53,18 @@ static const Rectangle SPRITE_WALL = {384, 320, 64, 64};
 static const Rectangle SPRITE_DOOR = {384, 448, 64, 64};
 static const Rectangle SPRITE_COIN = {128, 568, 28, 28};
 
-/* A box of each color, and the same box on a goal of its color. */
+/* A box of each color, and the same box on a goal of its color. Steel,
+   last, never sits on a goal of its own. */
 static const Rectangle SPRITE_BOX[GAME_COLORS] = {{384, 192, 64, 64},
                                                   {128, 0, 64, 64},
                                                   {384, 64, 64, 64},
-                                                  {128, 128, 64, 64}};
-static const Rectangle SPRITE_BOX_DONE[GAME_COLORS] = {
-    {384, 0, 64, 64}, {0, 320, 64, 64}, {0, 256, 64, 64}, {256, 448, 64, 64}};
+                                                  {128, 128, 64, 64},
+                                                  {0, 128, 64, 64}};
+static const Rectangle SPRITE_BOX_DONE[GAME_COLORS] = {{384, 0, 64, 64},
+                                                       {0, 320, 64, 64},
+                                                       {0, 256, 64, 64},
+                                                       {256, 448, 64, 64},
+                                                       {0, 128, 64, 64}};
 
 static const Color COLOR_ICE = {196, 232, 255, 255};
 static const Color COLOR_WATER = {52, 128, 214, 255};

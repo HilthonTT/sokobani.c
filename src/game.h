@@ -9,9 +9,9 @@ enum {
   GAME_MAX_HEIGHT = 64,
   GAME_MAX_HISTORY = 4096,
   GAME_CELLS = GAME_MAX_WIDTH * GAME_MAX_HEIGHT,
-  /* Box and goal colors: plain, then the colored ones. A box only counts on
-     a goal of its own color. */
-  GAME_COLORS = 4,
+  /* Box colors: plain, the colored ones, then steel. A box only counts on
+     a goal of its own color, and no goal takes steel. */
+  GAME_COLORS = 5,
   /* The most pulls a level can grant. */
   GAME_MAX_PULLS = 99,
 };
@@ -41,6 +41,9 @@ typedef enum {
   COLOR_RED,
   COLOR_BLUE,
   COLOR_GREY,
+  /* A steel crate is too heavy to slide on ice or to pull, and fills no
+     goal: it is there to block, hold plates and fill water. */
+  COLOR_STEEL,
 } BoxColor;
 
 typedef enum {
@@ -123,6 +126,7 @@ typedef bool GameMask[GAME_MAX_HEIGHT][GAME_MAX_WIDTH];
    "@" and "+":
 
      R B G   red, blue and grey boxes      r b g   goals for them
+     S       steel crate
      =       ice                           ~       water
      ^       pressure plate                |       door
      o       coin
@@ -131,7 +135,8 @@ typedef bool GameMask[GAME_MAX_HEIGHT][GAME_MAX_WIDTH];
    "Floor:" line followed by a second grid that gives the floor under the
    boxes and player of the first one, where a single character cannot say
    both. Each color needs as many boxes as goals; with water or plates on
-   the board there may be more boxes than goals. */
+   the board there may be more boxes than goals. Steel crates need no
+   goals. */
 bool game_load(Game *game, const char *level, const char **err);
 
 MoveResult game_move(Game *game, Direction dir);

@@ -243,6 +243,19 @@ static void test_mechanics(void) {
                          "# B  r #\n#      #\n########\n"),
             10);
 
+  /* Parked on the ice, steel stops the box under its goal. */
+  EXPECT_EQ(fewest_moves("########\n###.####\n### ####\n#@$====#\n"
+                         "#   S  #\n#      #\n########\n"),
+            4);
+
+  /* Steel cannot be pulled out of the corner the box needs. */
+  EXPECT_EQ(fewest_moves("######\n#S@$.#\n#    #\n######\nPulls: 1\n"), 1);
+  EXPECT_EQ(fewest_moves("#######\n#$S@ .#\n#     #\n#######\nPulls: 2\n"), -1);
+
+  /* A box held against the wall by steel is freed by pushing the steel
+     along it. */
+  EXPECT_EQ(fewest_moves("#######\n#  S @#\n## $ ##\n#  .  #\n#######\n"), 2);
+
   /* A box on the plate opens the door to the other box. */
   EXPECT_EQ(fewest_moves("########\n#@ $^  #\n#|######\n#   $ .#\n"
                          "########\n"),

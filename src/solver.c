@@ -246,9 +246,12 @@ static bool axis_blocked(Solver *s, int cell, int step) {
 
   /* Either push along this axis lands the box where it can never reach a
      goal, so it may as well be blocked. On ice a push can carry it
-     further, so this only holds without. */
-  const uint16_t *dist = s->dist[s->occupied[cell] - 1];
-  if (!s->has_ice && dist[a] == NO_DIST && dist[b] == NO_DIST) {
+     further, so this only holds without, and a spare box (such as steel,
+     which no goal takes) may be pushed anywhere out of the way. */
+  int color = s->occupied[cell] - 1;
+  const uint16_t *dist = s->dist[color];
+  if (!s->has_ice && s->left_of[color] <= s->goals_of[color] &&
+      dist[a] == NO_DIST && dist[b] == NO_DIST) {
     return true;
   }
 
@@ -804,7 +807,8 @@ static bool expand_box(Solver *s, int node, const uint16_t *key, int i) {
       bool ok = box_can_enter(s, to);
       bool sank = ok && s->water[to];
 
-      while (ok && !sank && s->ice[to] && box_can_enter(s, to + step)) {
+      while (ok && !sank && color != COLOR_STEEL && s->ice[to] &&
+             box_can_enter(s, to + step)) {
         to += step;
         sank = s->water[to];
       }
@@ -844,10 +848,12 @@ static bool expand_box(Solver *s, int node, const uint16_t *key, int i) {
       s->occupied[box] = mark;
     }
 
-    /* Pull: the player stands on the side d points to and backs away. */
+    /* Pull: the player stands on the side d points to and backs away.
+       Steel is too heavy to pull. */
     int to = box + step;
     int player = to + step;
-    if (pulls > 0 && seen[to] && player_can_enter(s, player) &&
+    if (pulls > 0 && color != COLOR_STEEL && seen[to] &&
+        player_can_enter(s, player) &&
         (spare || s->dist[color][to] != NO_DIST)) {
       s->occupied[box] = 0;
       s->occupied[to] = mark;

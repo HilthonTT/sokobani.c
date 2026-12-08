@@ -14,7 +14,7 @@ enum {
   HISTORY_SLID_SHIFT = 6,
   HISTORY_SLID_MASK = 0x3F,
   HISTORY_COLOR_SHIFT = 12,
-  HISTORY_COLOR_MASK = 0x3,
+  HISTORY_COLOR_MASK = 0x7,
 };
 
 _Static_assert(GAME_MAX_WIDTH - 2 <= HISTORY_SLID_MASK &&
@@ -164,6 +164,8 @@ static int box_color_of(char c) {
     return COLOR_BLUE;
   case 'G':
     return COLOR_GREY;
+  case 'S':
+    return COLOR_STEEL;
   default:
     return -1;
   }
@@ -190,6 +192,7 @@ static int floor_of(char c) {
   case 'R':
   case 'B':
   case 'G':
+  case 'S':
   case 'o':
     return FLOOR_PLAIN;
   default:
@@ -352,6 +355,10 @@ static bool check_counts(Game *game, const char **err) {
     game->box_count += boxes[c];
     game->goal_count += goals[c];
 
+    if (c == COLOR_STEEL) {
+      continue;
+    }
+
     if (spares ? boxes[c] < goals[c] : boxes[c] != goals[c]) {
       return set_error(err, spares ? "there are fewer boxes than goals"
                                    : "number of boxes and goals differ");
@@ -487,7 +494,7 @@ static MoveResult pull(Game *game, int dir, GameEvent *event,
   int by = py - DY[dir];
 
   if (game->pulls_left <= 0 || !in_bounds(game, bx, by) ||
-      game->boxes[by][bx] == 0 ||
+      game->boxes[by][bx] == 0 || game->boxes[by][bx] - 1 == COLOR_STEEL ||
       !player_free(game, boxes, game->doors_open, nx, ny)) {
     return MOVE_BLOCKED;
   }
@@ -549,7 +556,7 @@ static MoveResult step(Game *game, Direction move, GameEvent *event,
     bool sank = game->tiles[ty][tx] == FLOOR_WATER;
     game->boxes[ny][nx] = 0;
 
-    while (!sank && game->tiles[ty][tx] == FLOOR_ICE &&
+    while (!sank && color != COLOR_STEEL && game->tiles[ty][tx] == FLOOR_ICE &&
            box_free(game, boxes, open, tx + DX[dir], ty + DY[dir])) {
       tx += DX[dir];
       ty += DY[dir];
@@ -873,11 +880,12 @@ int game_append_pull(Game *game, int bx, int by, Direction dir, Direction *out,
                      (Direction)((int)dir | DIR_PULL), MOVE_PULL, out, max);
 }
 
-/* Where a box at (x, y) pushed in dir comes to rest, with the boxes in
-   boxes (not counting it) and the doors as given. Returns false if it
-   cannot move. */
+/* Where a box of color at (x, y) pushed in dir comes to rest, with the
+   boxes in boxes (not counting it) and the doors as given. Returns false if
+   it cannot move. */
 static bool slide(const Game *game, const unsigned char *boxes, bool doors_open,
-                  int x, int y, int dir, int *out_x, int *out_y, bool *sank) {
+                  int color, int x, int y, int dir, int *out_x, int *out_y,
+                  bool *sank) {
   int tx = x + DX[dir];
   int ty = y + DY[dir];
   if (!box_free(game, boxes, doors_open, tx, ty)) {
@@ -885,7 +893,7 @@ static bool slide(const Game *game, const unsigned char *boxes, bool doors_open,
   }
 
   *sank = game->tiles[ty][tx] == FLOOR_WATER;
-  while (!*sank && game->tiles[ty][tx] == FLOOR_ICE &&
+  while (!*sank && color != COLOR_STEEL && game->tiles[ty][tx] == FLOOR_ICE &&
          box_free(game, boxes, doors_open, tx + DX[dir], ty + DY[dir])) {
     tx += DX[dir];
     ty += DY[dir];
@@ -939,7 +947,8 @@ static int push_search(const Game *game, int bx, int by, int target,
       bool sank = false;
 
       if (from[behind] == FROM_NONE ||
-          !slide(game, &boxes[0][0], open, x, y, d, &tx, &ty, &sank)) {
+          !slide(game, &boxes[0][0], open, color - 1, x, y, d, &tx, &ty,
+                 &sank)) {
         continue;
       }
 
@@ -1103,8 +1112,9 @@ void game_box_distances(const Game *game, int gx, int gy,
 }
 
 bool game_export(const Game *game, char *buf, size_t size) {
-  static const char BOXES[GAME_COLORS] = {'$', 'R', 'B', 'G'};
-  static const char GOALS[GAME_COLORS] = {'.', 'r', 'b', 'g'};
+  static const char BOXES[GAME_COLORS] = {'$', 'R', 'B', 'G', 'S'};
+  /* No goal takes steel. */
+  static const char GOALS[GAME_COLORS] = {'.', 'r', 'b', 'g', '.'};
   static const char FLOORS[] = {' ', '#', ' ', '.', '=', '~', '^', '|'};
   static char under[GAME_MAX_HEIGHT][GAME_MAX_WIDTH];
   size_t len = 0;
@@ -1209,6 +1219,9 @@ typedef struct {
   /* Cells from which a box of each color can still reach one of its
      goals. */
   bool live[GAME_COLORS][CELLS];
+  /* Colors with more boxes than goals, whose boxes may be pushed anywhere
+     out of the way. */
+  bool spare[GAME_COLORS];
   /* Boxes on the current freeze check's path, which count as walls. */
   bool solid[CELLS];
   int budget;
@@ -1243,9 +1256,10 @@ static bool axis_blocked(Freeze *f, int x, int y, int dx, int dy) {
 
   /* Either push along this axis lands the box where it can never reach a
      goal, so it may as well be blocked. On ice a push can carry it further,
-     so this only holds without. */
-  const bool *live = f->live[f->game->boxes[y][x] - 1];
-  if (!f->game->has_ice && !live[cell_index(ax, ay)] &&
+     so this only holds without, and a spare box may go anywhere. */
+  int color = f->game->boxes[y][x] - 1;
+  const bool *live = f->live[color];
+  if (!f->game->has_ice && !f->spare[color] && !live[cell_index(ax, ay)] &&
       !live[cell_index(bx, by)]) {
     return true;
   }
@@ -1318,6 +1332,7 @@ int game_deadlocks(const Game *game, GameMask dead) {
   f.game = game;
   memset(f.solid, 0, sizeof(f.solid));
   for (int c = 0; c < GAME_COLORS; c++) {
+    f.spare[c] = boxes[c] > goals[c];
     if (used[c]) {
       live_squares(game, c, f.live[c]);
     }
