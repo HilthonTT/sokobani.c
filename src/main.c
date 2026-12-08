@@ -4,7 +4,6 @@
 #include "levels.h"
 #include "menus.h"
 #include "play.h"
-#include "progress.h"
 #include "settings.h"
 #include "textfile.h"
 #include "ui.h"
@@ -29,238 +28,6 @@ enum {
   MIN_WIDTH = 800,
   MIN_HEIGHT = 600,
 };
-
-static const float MESSAGE_DURATION = 2.5f;
-
-void app_message(App *app, const char *text) {
-  snprintf(app->message, sizeof(app->message), "%s", text);
-  app->message_time = MESSAGE_DURATION;
-}
-
-void app_data_dir(char *out, size_t size) {
-#if WEB_BUILD
-  /* Mounted over the browser's storage by web_init. */
-  snprintf(out, size, "/sokobani");
-#elif defined(_WIN32)
-  const char *base = getenv("APPDATA");
-  snprintf(out, size, "%s\\sokobani", base != NULL ? base : ".");
-#else
-  const char *xdg = getenv("XDG_DATA_HOME");
-  const char *home = getenv("HOME");
-
-  if (xdg != NULL && xdg[0] != '\0') {
-    snprintf(out, size, "%s/sokobani", xdg);
-  } else {
-#if defined(__APPLE__)
-    snprintf(out, size, "%s/Library/Application Support/sokobani",
-             home != NULL ? home : ".");
-#else
-    snprintf(out, size, "%s/.local/share/sokobani", home != NULL ? home : ".");
-#endif
-  }
-#endif
-}
-
-static void sync_level(App *app, int level) {
-  const ProgressRecord *record = progress_find(progress_key(levels_get(level)));
-  app->solved[level] = record != NULL;
-  app->stars[level] = (unsigned char)progress_stars(record);
-}
-
-/* Lowers a built-in level's stored par to the known fewest pushes. Earlier
-   versions stored the solver's first solution, which was sometimes longer.
-   Returns true if the record changed. */
-static bool fix_builtin_par(int level) {
-  int par = levels_par(level);
-  uint64_t key = progress_key(levels_get(level));
-  const ProgressRecord *record = progress_find(key);
-
-  if (par <= 0 || record == NULL || record->par <= par) {
-    return false;
-  }
-
-  progress_record(key, record->moves, record->pushes, par);
-  return true;
-}
-
-static void save_progress(App *app);
-
-void app_sync_progress(App *app) {
-  bool changed = false;
-  for (int i = app->synced; i < levels_count(); i++) {
-    changed = fix_builtin_par(i) || changed;
-    sync_level(app, i);
-  }
-
-  app->synced = levels_count();
-
-  if (changed) {
-    save_progress(app);
-  }
-}
-
-static void save_progress(App *app) {
-  if (app->progress_path[0] == '\0') {
-    return;
-  }
-
-  char dir[PATH_MAX_LEN];
-  app_data_dir(dir, sizeof(dir));
-  MakeDirectory(dir);
-
-  if (progress_save(app->progress_path)) {
-    web_persist();
-  } else {
-    app_message(app, "Could not save your progress");
-  }
-}
-
-void app_record_solution(App *app, int moves, int pushes, int par, int coins) {
-  uint64_t key = progress_key(levels_get(app->level));
-  app->new_best = progress_record(key, moves, pushes, par);
-  bool more_coins = progress_record_coins(key, coins);
-  sync_level(app, app->level);
-
-  if (app->new_best || more_coins) {
-    save_progress(app);
-  }
-}
-
-void app_record_par(App *app, int level, int par) {
-  uint64_t key = progress_key(levels_get(level));
-  const ProgressRecord *record = progress_find(key);
-  if (record == NULL || par <= 0 || par >= record->par) {
-    return;
-  }
-
-  progress_record(key, record->moves, record->pushes, par);
-  sync_level(app, level);
-  save_progress(app);
-}
-
-#ifndef SOKOBANI_CAPTURE
-static void load_progress(App *app) {
-  char dir[PATH_MAX_LEN - 16];
-  app_data_dir(dir, sizeof(dir));
-#if defined(_WIN32)
-  snprintf(app->progress_path, sizeof(app->progress_path), "%s\\progress.txt",
-           dir);
-#else
-  snprintf(app->progress_path, sizeof(app->progress_path), "%s/progress.txt",
-           dir);
-#endif
-
-  if (!progress_load(app->progress_path)) {
-    fprintf(stderr,
-            "sokobani: %s is not a progress file this version can read; "
-            "progress will not be saved\n",
-            app->progress_path);
-    app->progress_path[0] = '\0';
-  }
-}
-
-static void load_settings(App *app) {
-  char dir[PATH_MAX_LEN - 16];
-  app_data_dir(dir, sizeof(dir));
-#if defined(_WIN32)
-  snprintf(app->settings_path, sizeof(app->settings_path), "%s\\settings.txt",
-           dir);
-#else
-  snprintf(app->settings_path, sizeof(app->settings_path), "%s/settings.txt",
-           dir);
-#endif
-
-  if (!settings_load(&app->settings, app->settings_path)) {
-    fprintf(stderr,
-            "sokobani: %s is not a settings file this version can read; "
-            "settings will not be saved\n",
-            app->settings_path);
-    app->settings_path[0] = '\0';
-  }
-}
-#endif
-
-static void apply_settings(const App *app) {
-  ui_set_sound(!app->settings.muted);
-  ui_set_volume((float)app->settings.volume / (float)SETTINGS_VOLUME_MAX);
-}
-
-void app_settings_changed(App *app) {
-  apply_settings(app);
-  if (app->settings_path[0] == '\0') {
-    return;
-  }
-
-  char dir[PATH_MAX_LEN];
-  app_data_dir(dir, sizeof(dir));
-  MakeDirectory(dir);
-
-  if (settings_save(&app->settings, app->settings_path)) {
-    web_persist();
-  } else {
-    app_message(app, "Could not save your settings");
-  }
-}
-
-void app_toggle_fullscreen(App *app) {
-  ToggleBorderlessWindowed();
-  app->settings.fullscreen = IsWindowState(FLAG_BORDERLESS_WINDOWED_MODE);
-  app_settings_changed(app);
-}
-
-void app_open_settings(App *app) {
-  app->settings_back = app->screen;
-  app->overlay = OVERLAY_NONE;
-  app->rebind_action = -1;
-  app_show(app, SCREEN_SETTINGS);
-}
-
-void app_show(App *app, Screen screen) {
-  app->screen = screen;
-  app->overlay = OVERLAY_NONE;
-  app->focus = screen == SCREEN_PLAY ? -1 : 0;
-}
-
-void app_open_overlay(App *app, Overlay overlay) {
-  app->overlay = overlay;
-  app->focus = 0;
-
-  if (overlay == OVERLAY_PAUSE) {
-    play_stop(app);
-  }
-}
-
-void app_import(App *app, const char *text, const char *name) {
-  int first = -1;
-  int added = levels_import(text, name, &first);
-
-  if (first < 0) {
-    ui_play(SFX_ERROR);
-    app_message(app, "No levels found");
-    return;
-  }
-
-  play_load_level(app, first);
-  app_show(app, SCREEN_PLAY);
-
-  if (added == 0) {
-    app_message(app, "Those levels are already loaded");
-  } else {
-    app_message(
-        app, TextFormat("Imported %d level%s", added, added == 1 ? "" : "s"));
-  }
-}
-
-void app_paste(App *app, bool from_key) {
-  if (!WEB_BUILD) {
-    app_import(app, GetClipboardText(), "Clipboard");
-  } else if (!from_key) {
-    /* Ctrl+V reaches the browser build as a paste event, so only a button
-       has to ask for the clipboard. */
-    web_request_paste();
-  }
-}
-
 /* Imports text pasted or picked in the browser. */
 static void import_from_browser(App *app) {
   char name[64];
@@ -277,37 +44,6 @@ static void import_from_browser(App *app) {
   }
 
   free(text);
-}
-
-static bool key_hit(int key) {
-  return IsKeyPressed(key) || IsKeyPressedRepeat(key);
-}
-
-bool app_nav(App *app, int count) {
-  int focus = app->focus;
-  if (key_hit(KEY_DOWN) || key_hit(KEY_RIGHT) || key_hit(KEY_S) ||
-      key_hit(KEY_D)) {
-    focus = focus < 0 ? 0 : (focus + 1) % count;
-  } else if (key_hit(KEY_UP) || key_hit(KEY_LEFT) || key_hit(KEY_W) ||
-             key_hit(KEY_A)) {
-    focus = focus <= 0 ? count - 1 : focus - 1;
-  }
-
-  if (focus != app->focus) {
-    app->focus = focus;
-    ui_play(SFX_FOCUS);
-  }
-
-  if (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_KP_ENTER) ||
-      IsKeyPressed(KEY_SPACE)) {
-    if (app->focus < 0) {
-      app->focus = 0;
-    }
-
-    return true;
-  }
-
-  return false;
 }
 
 static void import_dropped_files(App *app) {
@@ -341,7 +77,6 @@ static void update_global(App *app) {
     app_toggle_fullscreen(app);
   }
 
-  bool ctrl = IsKeyDown(KEY_LEFT_CONTROL) || IsKeyDown(KEY_RIGHT_CONTROL);
   if (input_action(&app->settings, ACTION_SOUND)) {
     app->settings.muted = !app->settings.muted;
     app_settings_changed(app);
@@ -351,7 +86,8 @@ static void update_global(App *app) {
 
   /* Handled here alone, on every screen: an import switches to the play
      screen, which would otherwise see the same key press this frame. */
-  if (ctrl && IsKeyPressed(KEY_V) && app->overlay == OVERLAY_NONE) {
+  if (input_ctrl_down() && IsKeyPressed(KEY_V) &&
+      app->overlay == OVERLAY_NONE) {
     app_paste(app, true);
   }
 
@@ -479,10 +215,9 @@ static bool start(App *app, int level, const char *import_path) {
 #ifndef SOKOBANI_CAPTURE
   /* Capture builds record the README media from a fresh start and leave the
      player's progress alone. */
-  load_progress(app);
-  load_settings(app);
+  app_load_saves(app);
 #endif
-  apply_settings(app);
+  app_apply_settings(app);
   /* A browser only allows fullscreen in answer to a key press or click. */
   if (app->settings.fullscreen && !WEB_BUILD) {
     ToggleBorderlessWindowed();

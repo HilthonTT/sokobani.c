@@ -313,10 +313,6 @@ void input_update(float dt, bool menu, bool start_backs) {
   pad_pause = IsGamepadButtonPressed(pad, GAMEPAD_BUTTON_MIDDLE_RIGHT);
 }
 
-static bool ctrl_down(void) {
-  return IsKeyDown(KEY_LEFT_CONTROL) || IsKeyDown(KEY_RIGHT_CONTROL);
-}
-
 bool input_action(const Settings *settings, Action action) {
   if (action < 0 || action >= ACTION_COUNT) {
     return false;
@@ -326,7 +322,7 @@ bool input_action(const Settings *settings, Action action) {
     return true;
   }
 
-  if (ctrl_down()) {
+  if (input_ctrl_down()) {
     return false;
   }
 
@@ -357,10 +353,27 @@ bool input_gamepad_connected(void) {
 }
 
 bool input_pull_held(void) {
-  if (IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT)) {
+  if (input_shift_down()) {
     return true;
   }
 
   int pad = find_gamepad();
   return pad >= 0 && IsGamepadButtonDown(pad, GAMEPAD_BUTTON_LEFT_TRIGGER_2);
+}
+
+bool input_key_hit(int key) {
+  return IsKeyPressed(key) || IsKeyPressedRepeat(key);
+}
+
+bool input_ctrl_down(void) {
+  return IsKeyDown(KEY_LEFT_CONTROL) || IsKeyDown(KEY_RIGHT_CONTROL);
+}
+
+bool input_shift_down(void) {
+  return IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT);
+}
+
+bool input_confirm_pressed(void) {
+  return IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_KP_ENTER) ||
+         IsKeyPressed(KEY_SPACE);
 }

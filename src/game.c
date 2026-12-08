@@ -28,6 +28,19 @@ static const int DY[] = {-1, 1, 0, 0};
 
 enum { NO_DIST = 0xFFFF };
 
+int game_dir_dx(Direction dir) {
+  return DX[dir & DIR_MASK];
+}
+
+int game_dir_dy(Direction dir) {
+  return DY[dir & DIR_MASK];
+}
+
+Direction game_dir_opposite(Direction dir) {
+  static const Direction OPPOSITE[4] = {DIR_DOWN, DIR_UP, DIR_RIGHT, DIR_LEFT};
+  return OPPOSITE[dir & DIR_MASK];
+}
+
 static bool in_bounds(const Game *game, int x, int y) {
   return x >= 0 && y >= 0 && x < game->width && y < game->height;
 }

@@ -36,7 +36,8 @@ typedef struct {
   int size;
 } Blob;
 
-#define BLOB(name) {(name), (int)sizeof(name)}
+#define BLOB(name)                                                             \
+  { (name), (int)sizeof(name) }
 
 /* Large sizes are for text on a canvas zoomed up to fill a big window. */
 static const int DISPLAY_PX[DISPLAY_SIZES] = {16, 24, 32, 48, 64, 96, 144, 192};
@@ -398,8 +399,14 @@ const char *ui_ellipsize(const char *text, float size, UiFont font,
 
 /* ---- Drawing ------------------------------------------------------------- */
 
-Texture2D ui_sprites(void) {
-  return sprites;
+void ui_sprite(Rectangle src, Rectangle dest, Color tint) {
+  /* Inset the source by half a texel so bilinear filtering does not pick up
+     neighbouring sprites in the sheet. */
+  src.x += 0.5f;
+  src.y += 0.5f;
+  src.width -= 1.0f;
+  src.height -= 1.0f;
+  DrawTexturePro(sprites, src, dest, (Vector2){0.0f, 0.0f}, 0.0f, tint);
 }
 
 static void draw_menu_icon(Rectangle dest, Color tint) {
@@ -634,6 +641,48 @@ bool ui_button(Rectangle r, const UiButton *button) {
   }
 
   return clicked;
+}
+
+/* ---- Screens ----------------------------------------------------------- */
+
+void ui_screen_title(const char *title, float y) {
+  ui_text_shadowed(
+      title,
+      (ui_screen_width() - ui_text_width(title, TEXT_TITLE, FONT_DISPLAY)) /
+          2.0f,
+      y, TEXT_TITLE, FONT_DISPLAY, UI_WHITE);
+}
+
+bool ui_back_button(bool escape) {
+  UiButton b = {.label = "Back",
+                .icon = ICON_ARROW_LEFT,
+                .color = UI_GREY,
+                .text_size = 18.0f};
+  bool hit = ui_button((Rectangle){24.0f, 20.0f, 132.0f, 52.0f}, &b);
+
+  return hit || (escape && IsKeyPressed(KEY_ESCAPE));
+}
+
+void ui_key_hints(const char *const *keys, const char *const *actions,
+                  int count) {
+  const float h = 26.0f;
+  float total = 0.0f;
+
+  for (int i = 0; i < count; i++) {
+    total += ui_keycap_width(keys[i], h) + 8.0f +
+             ui_text_width(actions[i], TEXT_BODY, FONT_BODY) + 24.0f;
+  }
+
+  total -= 24.0f;
+  float x = roundf((ui_screen_width() - total) / 2.0f);
+  float y = ui_screen_height() - 44.0f;
+
+  for (int i = 0; i < count; i++) {
+    x += ui_keycap(keys[i], x, y, h) + 8.0f;
+    ui_text(actions[i], x, y + 3.0f, TEXT_BODY, FONT_BODY,
+            ColorAlpha(UI_WHITE, 0.85f));
+    x += ui_text_width(actions[i], TEXT_BODY, FONT_BODY) + 24.0f;
+  }
 }
 
 /* ---- Sound --------------------------------------------------------------- */

@@ -161,8 +161,16 @@ typedef struct {
 
 void app_message(App *app, const char *text);
 
-/* The per-user data folder, such as ~/.local/share/sokobani. */
-void app_data_dir(char *out, size_t size);
+/* The path of the file or folder name in the per-user data folder, such
+   as ~/.local/share/sokobani. */
+void app_data_path(char *out, size_t size, const char *name);
+
+/* Sets where progress and settings are saved and loads them. A file this
+   version cannot read is left alone, and that kind is not saved. */
+void app_load_saves(App *app);
+
+/* Applies the sound settings. */
+void app_apply_settings(const App *app);
 
 /* Reads saved progress for levels loaded since the last call. */
 void app_sync_progress(App *app);

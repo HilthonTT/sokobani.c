@@ -633,7 +633,25 @@ static void test_export_layers(void) {
   EXPECT_EQ(copy.pulls_left, 2);
 }
 
+static void test_directions(void) {
+  for (int d = 0; d < 4; d++) {
+    Direction dir = (Direction)d;
+    Direction pull = (Direction)(d | DIR_PULL);
+    Direction back = game_dir_opposite(dir);
+    EXPECT_EQ(abs(game_dir_dx(dir)) + abs(game_dir_dy(dir)), 1);
+    EXPECT_EQ(game_dir_dx(pull), game_dir_dx(dir));
+    EXPECT_EQ(game_dir_dy(pull), game_dir_dy(dir));
+    EXPECT_EQ(game_dir_opposite(pull), back);
+    EXPECT_EQ(game_dir_dx(back), -game_dir_dx(dir));
+    EXPECT_EQ(game_dir_dy(back), -game_dir_dy(dir));
+  }
+
+  EXPECT_EQ(game_dir_dy(DIR_UP), -1);
+  EXPECT_EQ(game_dir_dx(DIR_RIGHT), 1);
+}
+
 int main(void) {
+  RUN_TEST(test_directions);
   RUN_TEST(test_load_valid);
   RUN_TEST(test_load_marks_outside_as_void);
   RUN_TEST(test_load_errors);

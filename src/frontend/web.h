@@ -14,9 +14,9 @@
 #define WEB_BUILD 0
 #endif
 
-/* The browser's storage is mounted over app_data_dir and starts loading;
-   web_storage_is_ready says when it has. Also starts listening for pasted
-   text. */
+/* The browser's storage is mounted over the data folder (see
+   app_data_path) and starts loading; web_storage_is_ready says when it has.
+   Also starts listening for pasted text. */
 void web_init(void);
 
 /* True once saved files can be read from the data folder. */
