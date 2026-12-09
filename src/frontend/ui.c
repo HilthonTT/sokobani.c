@@ -36,8 +36,7 @@ typedef struct {
   int size;
 } Blob;
 
-#define BLOB(name)                                                             \
-  { (name), (int)sizeof(name) }
+#define BLOB(name) ((Blob){(name), (int)sizeof(name)})
 
 /* Large sizes are for text on a canvas zoomed up to fill a big window. */
 static const int DISPLAY_PX[DISPLAY_SIZES] = {16, 24, 32, 48, 64, 96, 144, 192};
@@ -114,13 +113,13 @@ static void load_sounds(void) {
     return;
   }
 
-  sounds[SFX_CLICK] = load_sound((Blob)BLOB(ASSET_CLICK_A_OGG), 0.6f);
-  sounds[SFX_FOCUS] = load_sound((Blob)BLOB(ASSET_TAP_A_OGG), 0.25f);
-  sounds[SFX_PUSH] = load_sound((Blob)BLOB(ASSET_TAP_B_OGG), 0.45f);
-  sounds[SFX_GOAL] = load_sound((Blob)BLOB(ASSET_CLICK_B_OGG), 0.7f);
+  sounds[SFX_CLICK] = load_sound(BLOB(ASSET_CLICK_A_OGG), 0.6f);
+  sounds[SFX_FOCUS] = load_sound(BLOB(ASSET_TAP_A_OGG), 0.25f);
+  sounds[SFX_PUSH] = load_sound(BLOB(ASSET_TAP_B_OGG), 0.45f);
+  sounds[SFX_GOAL] = load_sound(BLOB(ASSET_CLICK_B_OGG), 0.7f);
   SetSoundPitch(sounds[SFX_GOAL], 1.25f);
-  sounds[SFX_UNDO] = load_sound((Blob)BLOB(ASSET_SWITCH_A_OGG), 0.4f);
-  sounds[SFX_TOGGLE] = load_sound((Blob)BLOB(ASSET_SWITCH_B_OGG), 0.55f);
+  sounds[SFX_UNDO] = load_sound(BLOB(ASSET_SWITCH_A_OGG), 0.4f);
+  sounds[SFX_TOGGLE] = load_sound(BLOB(ASSET_SWITCH_B_OGG), 0.55f);
   sounds[SFX_ERROR] = LoadSoundAlias(sounds[SFX_UNDO]);
   SetSoundPitch(sounds[SFX_ERROR], 0.6f);
   SetSoundVolume(sounds[SFX_ERROR], 0.5f);
@@ -137,12 +136,12 @@ static void load_sounds(void) {
 }
 
 void ui_load(void) {
-  load_font_set((Blob)BLOB(ASSET_KENNEYFUTURE_TTF), DISPLAY_PX, DISPLAY_SIZES,
+  load_font_set(BLOB(ASSET_KENNEYFUTURE_TTF), DISPLAY_PX, DISPLAY_SIZES,
                 display_fonts);
-  load_font_set((Blob)BLOB(ASSET_KENNEYFUTURENARROW_TTF), BODY_PX, BODY_SIZES,
+  load_font_set(BLOB(ASSET_KENNEYFUTURENARROW_TTF), BODY_PX, BODY_SIZES,
                 body_fonts);
 
-  sprites = load_texture((Blob)BLOB(ASSET_SOKOBANI_SPRITESHEET_PNG));
+  sprites = load_texture(BLOB(ASSET_SOKOBANI_SPRITESHEET_PNG));
   const Blob raised[UI_COLOR_COUNT] = {
       BLOB(ASSET_BUTTON_GREY_PNG),  BLOB(ASSET_BUTTON_BLUE_PNG),
       BLOB(ASSET_BUTTON_GREEN_PNG), BLOB(ASSET_BUTTON_YELLOW_PNG),
@@ -160,14 +159,14 @@ void ui_load(void) {
     buttons_pressed[i] = load_texture(pressed[i]);
   }
 
-  field = load_texture((Blob)BLOB(ASSET_FIELD_PNG));
-  icons[ICON_STAR] = load_texture((Blob)BLOB(ASSET_STAR_PNG));
-  icons[ICON_STAR_EMPTY] = load_texture((Blob)BLOB(ASSET_STAR_EMPTY_PNG));
-  icons[ICON_CHECK] = load_texture((Blob)BLOB(ASSET_ICON_CHECK_PNG));
-  icons[ICON_REPEAT] = load_texture((Blob)BLOB(ASSET_ICON_REPEAT_PNG));
-  icons[ICON_PLAY] = load_texture((Blob)BLOB(ASSET_ICON_PLAY_PNG));
-  icons[ICON_ARROW_LEFT] = load_texture((Blob)BLOB(ASSET_ARROW_LEFT_PNG));
-  icons[ICON_ARROW_RIGHT] = load_texture((Blob)BLOB(ASSET_ARROW_RIGHT_PNG));
+  field = load_texture(BLOB(ASSET_FIELD_PNG));
+  icons[ICON_STAR] = load_texture(BLOB(ASSET_STAR_PNG));
+  icons[ICON_STAR_EMPTY] = load_texture(BLOB(ASSET_STAR_EMPTY_PNG));
+  icons[ICON_CHECK] = load_texture(BLOB(ASSET_ICON_CHECK_PNG));
+  icons[ICON_REPEAT] = load_texture(BLOB(ASSET_ICON_REPEAT_PNG));
+  icons[ICON_PLAY] = load_texture(BLOB(ASSET_ICON_PLAY_PNG));
+  icons[ICON_ARROW_LEFT] = load_texture(BLOB(ASSET_ARROW_LEFT_PNG));
+  icons[ICON_ARROW_RIGHT] = load_texture(BLOB(ASSET_ARROW_RIGHT_PNG));
   load_sounds();
 }
 
