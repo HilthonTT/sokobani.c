@@ -5,6 +5,8 @@ the [releases page](https://github.com/HilthonTT/sokobani.c/releases).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-09
+
 ### Added
 
 - A second built-in pack, Gadgets: 15 levels built around new mechanics.
@@ -108,5 +110,7 @@ First release.
 - Main menu, level select and pause menu.
 - Prebuilt binaries for Windows, Linux and macOS, built by GitHub Actions.
 
+[Unreleased]: https://github.com/HilthonTT/sokobani.c/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/HilthonTT/sokobani.c/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/HilthonTT/sokobani.c/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/HilthonTT/sokobani.c/releases/tag/v1.0.0
